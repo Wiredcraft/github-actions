@@ -28,6 +28,10 @@ on:
         required: false
         type: boolean
         default: true
+      platforms:
+        description: "Comma-separated Docker target platforms. Set load to false for multiple platforms."
+        required: false
+        type: string
       docker_context:
         description: "the path where docker build execute."
         required: false
@@ -63,12 +67,19 @@ jobs:
   build:
     name: build docker image
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 20
+    # Allow extra time for emulated builds while keeping the single-platform limit.
+    timeout-minutes: ${{ contains(inputs.platforms, ',') && 60 || 20 }}
     env:
       COMPONENT_NAME: "${{ inputs.component || github.event.repository.name }}"
       REGISTRY: "registry.wiredcraft.cn"
 
     steps:
+      - name: Check platform export settings
+        if: ${{ inputs.load && contains(inputs.platforms, ',') }}
+        run: |
+          echo "::error::Set load to false when building multiple platforms."
+          exit 1
+
       - name: Checkout repo
         uses: actions/checkout@v4
         with:
@@ -112,6 +123,7 @@ jobs:
           context: ${{ inputs.docker_context }}
           file: ${{ inputs.docker_file }}
           builder: ${{ steps.buildx.outputs.name }}
+          platforms: ${{ inputs.platforms }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           load: ${{ inputs.load }}
@@ -130,6 +142,7 @@ jobs:
           context: ${{ inputs.docker_context }}
           file: ${{ inputs.docker_file }}
           builder: ${{ steps.buildx.outputs.name }}
+          platforms: ${{ inputs.platforms }}
           push: ${{ inputs.push }}
           secrets: ${{ secrets.BUILDKIT_SECRETS }}
           tags: ${{ steps.meta.outputs.tags }}
