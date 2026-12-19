@@ -67,8 +67,8 @@ jobs:
   build:
     name: build docker image
     runs-on: ${{ inputs.runner }}
-    # Allow extra time for emulated builds while keeping the single-platform limit.
-    timeout-minutes: ${{ contains(inputs.platforms, ',') && 60 || 20 }}
+    # Allow extra time for pulling both base images and running emulated builds.
+    timeout-minutes: ${{ contains(inputs.platforms, ',') && 90 || 20 }}
     env:
       COMPONENT_NAME: "${{ inputs.component || github.event.repository.name }}"
       REGISTRY: "registry.wiredcraft.cn"

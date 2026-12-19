@@ -53,7 +53,7 @@ push: true
 
 The workflow pushes the image index directly to the registry. Use the index
 digest from the job summary to pin the image across architectures. Multiple
-platforms require `load: false` and have a 60-minute timeout. Omitting
+platforms require `load: false` and have a 90-minute timeout. Omitting
 `platforms` keeps the existing builder default and 20-minute timeout.
 
 #### BuildKit secrets
