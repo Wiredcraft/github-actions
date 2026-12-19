@@ -38,6 +38,10 @@ on:
         required: false
         default: "./Dockerfile"
         type: string
+      metadata_flavor:
+        description: "Optional docker/metadata-action flavor, e.g. latest=false"
+        required: false
+        type: string
       runner:
         ## ['cn', 'us', 'cn1', 'cn2', 'cn3', 'us1', 'us2', 'us3']
         type: string
@@ -49,6 +53,10 @@ on:
       REGISTRY_PASSWORD:
         required: true
       NPM_TOKEN:
+        description: "Legacy NPM_TOKEN build argument"
+        required: false
+      BUILDKIT_SECRETS:
+        description: "BuildKit secrets for docker/build-push-action, one id=value per line"
         required: false
 
 jobs:
@@ -82,6 +90,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ inputs.project }}/${{ env.COMPONENT_NAME }}
+          flavor: ${{ inputs.metadata_flavor }}
           tags: |
             type=ref,event=pr
             type=ref,event=branch
@@ -106,6 +115,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           load: ${{ inputs.load }}
+          secrets: ${{ secrets.BUILDKIT_SECRETS }}
           build-args: |
             OMNI_COMPONENT=${{ env.COMPONENT_NAME }}
             NODE_ENV=${{ inputs.node_env }}
@@ -114,12 +124,14 @@ jobs:
             OMNI_COMPONENT_VERSION=${{ steps.meta.outputs.version }}
 
       - name: Build
+        id: image
         uses: docker/build-push-action@v5
         with:
           context: ${{ inputs.docker_context }}
           file: ${{ inputs.docker_file }}
           builder: ${{ steps.buildx.outputs.name }}
           push: ${{ inputs.push }}
+          secrets: ${{ secrets.BUILDKIT_SECRETS }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
@@ -128,6 +140,13 @@ jobs:
             NPM_TOKEN=${{ secrets.NPM_TOKEN }}
             OMNI_COMPONENT_COMMIT=${{ github.sha }}
             OMNI_COMPONENT_VERSION=${{ steps.meta.outputs.version }}
+
+      - name: Record pushed image
+        if: ${{ inputs.push && steps.image.outputs.digest }}
+        env:
+          PROJECT: ${{ inputs.project }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: echo "$REGISTRY/$PROJECT/$COMPONENT_NAME@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
     outputs:
       docker_tags: ${{ steps.meta.outputs.tags }}

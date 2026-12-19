@@ -11,13 +11,16 @@ A collection for the various Github actions used in Wiredcraft.
 | `inputs.project`            | the project name on Harbor for this image                                                                | Yes      |
 | `inputs.component`          | the component name e.g. `oms`, it's usually the image name, by default it's github.event.repository.name | No       |
 | `inputs.node_env`           | the node env when build nodejs app, default `production`                                                 | No       |
+| `inputs.load`               | load the image into the runner's Docker engine, default `true`                                            | No       |
 | `inputs.push`               | push to remote registry or not ,default `true`                                                           | No       |
 | `inputs.docker_context`     | path for docker build to execute, default `./`                                                           | No       |
 | `inputs.docker_file`        | the Dockefile, default `./Dockerfile`                                                                    | No       |
+| `inputs.metadata_flavor`    | optional [metadata flavor](https://github.com/docker/metadata-action#flavor) such as `latest=false`        | No       |
 | `inputs.runner`             | runner to run the docker build. default `cn`                                                             | No       |
 | `secrets.REGISTRY_USERNAME` | remote Harbor registry user                                                                              | Yes      |
 | `secrets.REGISTRY_PASSWORD` | remote Harbor registry password                                                                          | Yes      |
-| `secrets.NPM_TOKEN`         | npm token to pull legacy npm private packages                                                            | No       |
+| `secrets.NPM_TOKEN`         | legacy `NPM_TOKEN` build argument                                                                         | No       |
+| `secrets.BUILDKIT_SECRETS`  | [BuildKit secrets](https://docs.docker.com/build/ci/github-actions/secrets/) for both load and push       | No       |
 | `outputs.docker_tags`       | tags from https://github.com/docker/metadata-action#outputs                                              | -        |
 | `outputs.runner`            | the Github Runner to run this build                                                                      | -        |
 
@@ -35,6 +38,37 @@ jobs:
       REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
       REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
 ```
+
+#### BuildKit secrets
+
+Pass one `id=value` per line under `secrets.BUILDKIT_SECRETS`. Use explicit
+secret mappings when migrating from `NPM_TOKEN`. Passing the legacy secret
+separately or via `secrets: inherit` still sends it as a build argument.
+
+```yaml
+jobs:
+  build:
+    uses: Wiredcraft/github-actions/.github/workflows/docker_build.yml@master
+    with:
+      project: internal
+      metadata_flavor: latest=false
+    secrets:
+      REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      BUILDKIT_SECRETS: |
+        npm_token=${{ secrets.NPM_TOKEN }}
+```
+
+Use the matching ID in the Dockerfile. For npm, configure the registry in
+the project `.npmrc` with the literal placeholder `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`.
+
+```dockerfile
+RUN --mount=type=secret,id=npm_token,env=NPM_TOKEN,required=true npm ci --ignore-scripts
+RUN npm rebuild
+```
+
+The default tag behavior is unchanged. The example disables the automatic
+`latest` tag. Successful pushes include the image digest in the job summary.
 
 ### Slack Statuc Notify
 
