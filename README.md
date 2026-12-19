@@ -13,6 +13,7 @@ A collection for the various Github actions used in Wiredcraft.
 | `inputs.node_env`           | the node env when build nodejs app, default `production`                                                 | No       |
 | `inputs.load`               | load the image into the runner's Docker engine, default `true`                                            | No       |
 | `inputs.push`               | push to remote registry or not ,default `true`                                                           | No       |
+| `inputs.platforms`          | comma-separated target platforms, defaults to the builder's platform                                     | No       |
 | `inputs.docker_context`     | path for docker build to execute, default `./`                                                           | No       |
 | `inputs.docker_file`        | the Dockefile, default `./Dockerfile`                                                                    | No       |
 | `inputs.metadata_flavor`    | optional [metadata flavor](https://github.com/docker/metadata-action#flavor) such as `latest=false`        | No       |
@@ -38,6 +39,22 @@ jobs:
       REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
       REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
 ```
+
+#### Multi-platform images
+
+To publish one tag for AMD64 and ARM64, add these settings to the build
+job's `with` block. The runner uses Buildx and QEMU to build both images.
+
+```yaml
+platforms: linux/amd64,linux/arm64
+load: false
+push: true
+```
+
+The workflow pushes the image index directly to the registry. Use the index
+digest from the job summary to pin the image across architectures. Multiple
+platforms require `load: false` and have a 90-minute timeout. Omitting
+`platforms` keeps the existing builder default and 20-minute timeout.
 
 #### BuildKit secrets
 
